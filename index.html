@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>TEAM Treasure Rush</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+
+        :root {
+            /* --- СВЕТЛАЯ ТЕМА (DEFAULT) --- */
+            --bg-color: #FFFFFF;
+            --primary: #C9301F;  /* Красный TEAM */
+            --accent: #132766;   /* Синий TEAM */
+            --glass: rgba(19, 39, 102, 0.05); /* Легкая синяя подложка */
+            --text-main: #132766;
+            --btn-text: #FFFFFF;
+        }
+
+        body.dark-mode {
+            /* --- ТЕМНАЯ ТЕМА --- */
+            --bg-color: #000000;
+            --primary: #FFFFFF;
+            --accent: #FFFFFF;
+            --glass: rgba(255, 255, 255, 0.15);
+            --text-main: #FFFFFF;
+            --btn-text: #000000;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* --- ИНТЕРФЕЙС --- */
+        #hud {
+            position: absolute;
+            top: env(safe-area-inset-top, 20px);
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            box-sizing: border-box;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .score-pill {
+            background: var(--glass);
+            padding: 10px 18px;
+            border-radius: 30px;
+            font-weight: 800;
+            font-size: 14px;
+            border: 2px solid var(--glass);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Press Start 2P', cursive;
+            color: var(--primary);
+        }
+
+        #pause-btn {
+            pointer-events: auto;
+            background: var(--glass);
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 2px solid var(--glass);
+        }
+        #pause-btn svg { fill: var(--text-main); width: 20px; height: 20px; transition: fill 0.3s; }
+
+        /* --- МЕНЮ И ОВЕРЛЕИ --- */
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-color);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 50;
+            transition: opacity 0.4s ease, background 0.3s;
+        }
+        .overlay.hidden { opacity: 0; pointer-events: none; }
+        .overlay.transparent { background: rgba(0,0,0,0.7); backdrop-filter: blur(10px); }
+
+        .title {
+            font-size: 36px; font-weight: 900; margin-bottom: 10px;
+            color: var(--primary); text-align: center; line-height: 1.1; letter-spacing: -1px;
+            text-transform: uppercase;
+        }
+        
+        .subtitle {
+            font-size: 16px; color: var(--text-main); opacity: 0.7;
+            margin-bottom: 40px; text-align: center; max-width: 80%; font-weight: 600;
+        }
+
+        .action-btn {
+            background: var(--primary);
+            color: var(--btn-text);
+            font-size: 18px; font-weight: 700;
+            padding: 18px 50px; border-radius: 40px;
+            border: none; cursor: pointer;
+            box-shadow: 0 10px 25px -5px rgba(201, 48, 31, 0.4);
+            transition: transform 0.1s; margin-top: 10px;
+        }
+        .action-btn:active { transform: scale(0.95); }
+
+        /* Переключатель темы */
+        #theme-btn {
+            position: absolute; top: 40px; right: 30px;
+            background: var(--glass); width: 40px; height: 40px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-size: 20px; cursor: pointer;
+        }
+
+        /* --- УПРАВЛЕНИЕ --- */
+        #mobile-controls {
+            position: absolute; bottom: 40px; width: 100%;
+            display: flex; justify-content: space-between; padding: 0 30px;
+            box-sizing: border-box; z-index: 20; pointer-events: none;
+        }
+        .control-btn {
+            pointer-events: auto; width: 80px; height: 80px;
+            background: var(--glass);
+            border-radius: 50%; display: flex;
+            align-items: center; justify-content: center;
+            backdrop-filter: blur(5px); border: 2px solid var(--glass);
+        }
+        .control-btn svg { fill: var(--text-main); width: 32px; height: 32px; }
+        .control-btn:active { transform: scale(0.9); background: var(--primary); }
+        .control-btn:active svg { fill: var(--btn-text); }
+
+        /* Скрытие элементов */
+        .d-none { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        
+        <div id="hud" class="d-none">
+            <div class="score-pill">🏆 <span id="highScoreEl">0</span></div>
+            <div id="pause-btn">
+                <svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </div>
+            <div class="score-pill" style="color: var(--text-main); border-color: var(--primary);">
+                <span id="scoreEl">0</span>
+            </div>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+
+        <div id="mobile-controls" class="d-none">
+            <div class="control-btn" id="btnLeft">
+                <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </div>
+            <div class="control-btn" id="btnRight">
+                <svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </div>
+        </div>
+
+        <div id="menu" class="overlay">
+            <div id="theme-btn">🌗</div>
+            <div class="title">TEAM<br>TREASURE</div>
+            <div class="subtitle">Собери знания, стань первым!</div>
+            
+            <div style="display:flex; gap:15px; margin-bottom:30px; background:var(--glass); padding:10px; border-radius:15px;">
+                <div style="text-align:center;"><span style="font-size:24px;">💻</span><div style="font-size:10px; font-weight:bold; margin-top:4px;">+10</div></div>
+                <div style="text-align:center;"><span style="font-size:24px;">📚</span><div style="font-size:10px; font-weight:bold; margin-top:4px;">+20</div></div>
+                <div style="text-align:center;"><span style="font-size:24px;">💤</span><div style="font-size:10px; font-weight:bold; margin-top:4px; color:red;">☠️</div></div>
+            </div>
+
+            <button class="action-btn" id="start-btn">ИГРАТЬ</button>
+        </div>
+
+        <div id="pauseMenu" class="overlay transparent d-none">
+            <div class="title" style="color:#FFF;">ПАУЗА</div>
+            <button class="action-btn" id="resume-btn">ПРОДОЛЖИТЬ</button>
+            <button class="action-btn" id="quit-btn" style="background:#555; margin-top:15px;">МЕНЮ</button>
+        </div>
+
+        <div id="gameOver" class="overlay transparent d-none">
+            <div class="title" style="color: #FFF;">ФИНАЛ</div>
+            <div class="subtitle" style="color: #EEE;">Счет: <span id="finalScore">0</span></div>
+            <button class="action-btn" id="restart-btn">ЕЩЕ РАЗ</button>
+            <button class="action-btn" id="share-btn" style="background:#25D366; margin-top:15px;">ПОДЕЛИТЬСЯ</button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- СИСТЕМНЫЕ ПЕРЕМЕННЫЕ ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // UI
+        const hud = document.getElementById('hud');
+        const mobileControls = document.getElementById('mobile-controls');
+        const menuScreen = document.getElementById('menu');
+        const pauseScreen = document.getElementById('pauseMenu');
+        const gameOverScreen = document.getElementById('gameOver');
+        
+        const scoreEl = document.getElementById('scoreEl');
+        const highScoreEl = document.getElementById('highScoreEl');
+        const finalScoreEl = document.getElementById('finalScore');
+        
+        // Buttons
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const resumeBtn = document.getElementById('resume-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const quitBtn = document.getElementById('quit-btn');
+        const shareBtn = document.getElementById('share-btn');
+        const themeBtn = document.getElementById('theme-btn');
+        
+        // --- НАСТРОЙКИ МАСКОТА ---
+        const mascotImg = new Image();
+        mascotImg.src = 'mascot.jpg'; // ИЩЕТ ФАЙЛ mascot.jpg
+        let mascotLoaded = false;
+        mascotImg.onload = () => { mascotLoaded = true; console.log("Mascot loaded!"); };
+        mascotImg.onerror = () => { mascotLoaded = false; console.log("Mascot NOT found, using box."); };
+
+        // --- ТЕМА (Default Light) ---
+        let isDarkMode = false;
+        if(localStorage.getItem('team_theme') === 'dark') {
+            isDarkMode = true;
+            document.body.classList.add('dark-mode');
+        }
+        themeBtn.addEventListener('click', () => {
+            isDarkMode = !isDarkMode;
+            document.body.classList.toggle('dark-mode', isDarkMode);
+            localStorage.setItem('team_theme', isDarkMode ? 'dark' : 'light');
+        });
+
+        // --- ИГРОВЫЕ ПЕРЕМЕННЫЕ ---
+        let gameState = 'MENU';
+        let score = 0;
+        let highScore = localStorage.getItem('team_hs_v5') || 0;
+        highScoreEl.innerText = highScore;
+        
+        let frame = 0;
+        let gameSpeed = 3;
+        let spawnRate = 70;
+
+        const player = { x: 0, y: 0, width: 70, height: 100, speed: 7 };
+        let items = [];
+        let particles = [];
+
+        const itemTypes = [
+            { emoji: '💻', val: 10, type: 'good' },
+            { emoji: '📚', val: 20, type: 'good' },
+            { emoji: '💡', val: 15, type: 'good' },
+            { emoji: '💤', val: 0, type: 'bad' },
+            { emoji: '🚫', val: 0, type: 'bad' }
+        ];
+
+        // --- RESIZE ---
+        function resize() {
+            const container = document.getElementById('game-container');
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            if(gameState === 'MENU') {
+                player.x = canvas.width/2 - player.width/2;
+                player.y = canvas.height - 130;
+            }
+        }
+        window.addEventListener('resize', resize);
+        window.onload = resize;
+
+        // --- УПРАВЛЕНИЕ ---
+        let leftPressed = false;
+        let rightPressed = false;
+
+        // Клавиатура
+        window.addEventListener('keydown', e => {
+            if(e.key === 'ArrowLeft') leftPressed = true;
+            if(e.key === 'ArrowRight') rightPressed = true;
+        });
+        window.addEventListener('keyup', e => {
+            if(e.key === 'ArrowLeft') leftPressed = false;
+            if(e.key === 'ArrowRight') rightPressed = false;
+        });
+
+        // Тач
+        const setupTouch = (id, dir) => {
+            const btn = document.getElementById(id);
+            const start = (e) => { e.preventDefault(); dir === 'l' ? leftPressed=true : rightPressed=true; btn.style.transform = "scale(0.9)"; };
+            const end = (e) => { e.preventDefault(); dir === 'l' ? leftPressed=false : rightPressed=false; btn.style.transform = "scale(1)"; };
+            
+            btn.addEventListener('touchstart', start, {passive: false});
+            btn.addEventListener('touchend', end, {passive: false});
+            btn.addEventListener('mousedown', start);
+            btn.addEventListener('mouseup', end);
+            btn.addEventListener('mouseleave', end);
+        };
+        setupTouch('btnLeft', 'l');
+        setupTouch('btnRight', 'r');
+
+        // Кнопки меню
+        function bindClick(btn, action) {
+            btn.addEventListener('click', action);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); action(); }, {passive: false});
+        }
+
+        bindClick(startBtn, startGame);
+        bindClick(restartBtn, startGame);
+        bindClick(resumeBtn, togglePause);
+        bindClick(pauseBtn, togglePause);
+        bindClick(quitBtn, toMenu);
+        bindClick(shareBtn, () => {
+            const txt = `Я набрал ${score} в TEAM Treasure! 🚀`;
+            if(navigator.share) navigator.share({title:'TEAM', text:txt, url: window.location.href});
+            else alert('Результат скопирован!');
+        });
+
+        // --- ЛОГИКА ---
+        function startGame() {
+            menuScreen.classList.add('d-none');
+            gameOverScreen.classList.add('d-none');
+            hud.classList.remove('d-none');
+            mobileControls.classList.remove('d-none');
+            
+            score = 0; scoreEl.innerText = '0';
+            items = []; particles = []; frame = 0;
+            gameSpeed = 3; spawnRate = 70;
+            
+            player.x = canvas.width/2 - player.width/2;
+            gameState = 'PLAYING';
+            loop();
+        }
+
+        function togglePause() {
+            if(gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                pauseScreen.classList.remove('d-none');
+                mobileControls.classList.add('d-none');
+            } else {
+                gameState = 'PLAYING';
+                pauseScreen.classList.add('d-none');
+                mobileControls.classList.remove('d-none');
+                loop();
+            }
+        }
+
+        function toMenu() {
+            gameState = 'MENU';
+            pauseScreen.classList.add('d-none');
+            hud.classList.add('d-none');
+            mobileControls.classList.add('d-none');
+            menuScreen.classList.remove('d-none');
+            draw(); // Рисуем один кадр для фона
+        }
+
+        function update() {
+            // Сложность
+            if(frame % 1000 === 0) gameSpeed += 0.5;
+
+            // Игрок
+            if(leftPressed && player.x > 0) player.x -= player.speed;
+            if(rightPressed && player.x < canvas.width - player.width) player.x += player.speed;
+
+            // Предметы
+            frame++;
+            if(frame % spawnRate === 0) {
+                const type = itemTypes[Math.floor(Math.random() * itemTypes.length)];
+                items.push({
+                    x: Math.random() * (canvas.width - 40),
+                    y: -50, size: 35, speed: gameSpeed, ...type
+                });
+            }
+
+            for(let i=0; i<items.length; i++) {
+                let it = items[i];
+                it.y += it.speed;
+
+                // Столкновение
+                if(it.x < player.x + player.width - 15 && it.x + it.size > player.x + 15 &&
+                   it.y < player.y + player.height - 20 && it.y + it.size > player.y + 20) {
+                    
+                    if(it.type === 'good') {
+                        score += it.val;
+                        scoreEl.innerText = score;
+                        spawnParticles(it.x, it.y, getComputedStyle(document.body).getPropertyValue('--primary'));
+                    } else {
+                        gameOver();
+                    }
+                    items.splice(i, 1); i--; continue;
+                }
+                if(it.y > canvas.height) { items.splice(i, 1); i--; }
+            }
+        }
+
+        function spawnParticles(x, y, color) {
+            for(let i=0; i<5; i++) {
+                particles.push({x:x, y:y, vx:(Math.random()-.5)*10, vy:(Math.random()-.5)*10, life:1, color:color});
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0,0, canvas.width, canvas.height);
+
+            // Игрок (Fallback если нет картинки)
+            if(mascotLoaded) {
+                ctx.drawImage(mascotImg, player.x, player.y, player.width, player.height);
+            } else {
+                // Если картинка сломана или не загружена - рисуем красный квадрат
+                ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--primary');
+                ctx.beginPath();
+                ctx.roundRect(player.x, player.y + 20, player.width, player.height - 20, 10);
+                ctx.fill();
+                // Глаза
+                ctx.fillStyle = 'white';
+                ctx.fillRect(player.x + 15, player.y + 30, 10, 10);
+                ctx.fillRect(player.x + 45, player.y + 30, 10, 10);
+            }
+
+            // Предметы
+            ctx.font = '30px Arial';
+            ctx.textAlign = 'left';
+            for(let it of items) ctx.fillText(it.emoji, it.x, it.y + 30);
+
+            // Частицы
+            for(let i=0; i<particles.length; i++) {
+                let p = particles[i];
+                p.x += p.vx; p.y += p.vy; p.life -= 0.1;
+                ctx.globalAlpha = p.life > 0 ? p.life : 0;
+                ctx.fillStyle = p.color;
+                ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI*2); ctx.fill();
+                if(p.life <= 0) { particles.splice(i, 1); i--; }
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function gameOver() {
+            gameState = 'GAMEOVER';
+            if(score > highScore) {
+                highScore = score;
+                localStorage.setItem('team_hs_v5', highScore);
+                highScoreEl.innerText = highScore;
+            }
+            finalScoreEl.innerText = score;
+            mobileControls.classList.add('d-none');
+            gameOverScreen.classList.remove('d-none');
+        }
+
+        function loop() {
+            if(gameState === 'PLAYING') {
+                update();
+                draw();
+                requestAnimationFrame(loop);
+            }
+        }
+        
+        // Первый рендер
+        requestAnimationFrame(draw);
+
+    </script>
+</body>
+</html>
